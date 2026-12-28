@@ -180,14 +180,16 @@ def macd_filter(
     bear_cross = utils.cross_below(macd_line, signal_line)
     bars_since_bear_cross = utils.bars_since_event(bear_cross)
 
-    signal = macd_line > 0
-    signal &= macd_line_change > 0
-    signal &= bars_since_bull_cross < bars_since_bear_cross
+    signal = bull_cross
+
+    signal &= macd_line > 0
+    # signal &= macd_line_change > 0
+    # signal &= bars_since_bull_cross < bars_since_bear_cross
 
     signal &= signal_line > 0
-    signal &= signal_line_change > 0
+    # signal &= signal_line_change > 0
 
-    signal &= histogram > 0
+    # signal &= histogram > 0
 
 
     return _make_signal(signal, data.index)
