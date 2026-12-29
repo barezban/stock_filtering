@@ -99,11 +99,13 @@ def rsi_filter(
     rsi_change = rsi.diff(1)
     rolling_slope = utils.rolling_slope(rsi, rolling_window)
     rolling_min = rsi.rolling(window=rolling_window).min()
+    rolling_max = rsi.rolling(window=rolling_window).max()
+    rolling_range = rolling_max - rolling_min
 
-    signal = rsi <= 75
-    signal &= rsi_change > 1
-    signal &= rolling_slope > 1.0
-    signal &= rolling_min < 50.0
+    signal = rsi <= 80
+    signal &= rsi_change > 1.0
+    signal &= rolling_slope > 0.0
+    signal &= rolling_range >= 15
 
     return _make_signal(signal, data.index)
 
@@ -180,17 +182,16 @@ def macd_filter(
     bear_cross = utils.cross_below(macd_line, signal_line)
     bars_since_bear_cross = utils.bars_since_event(bear_cross)
 
-    signal = bull_cross
+    signal = bars_since_bull_cross < bars_since_bear_cross
 
-    signal &= macd_line > 0
-    # signal &= macd_line_change > 0
-    # signal &= bars_since_bull_cross < bars_since_bear_cross
+    # signal &= macd_line > 0
+    signal &= macd_line_change > 0
 
-    signal &= signal_line > 0
-    # signal &= signal_line_change > 0
+    # signal &= signal_line > 0
+    signal &= signal_line_change > 0
 
-    # signal &= histogram > 0
-
+    # signal &= histogram.rolling(window=5).min() > 0
+    # signal &= histogram.diff().rolling(window=5).min() > 0
 
     return _make_signal(signal, data.index)
 
@@ -263,22 +264,15 @@ def stochastic_filter(
     k_line = stochastic["k"]
     d_line = stochastic["d"]
 
-    if condition == "crossover":
-        result = (
-            (k_line > d_line)
-            & (k_line.shift(1) <= d_line.shift(1))
-        )
+    k_line_change = k_line.diff(1)
+    d_line_change = d_line.diff(1)
 
-    elif condition == "above":
-        result = k_line > d_line
+    # signal = k_line > d_line
+    # signal &= k_line_change > 0
+    # signal &= d_line_change > 0
+    signal = k_line > 70
 
-    else:
-        result = k_line < d_line
-
-    if threshold is not None:
-        result &= k_line <= threshold
-
-    return _make_signal(result, data.index)
+    return _make_signal(signal, data.index)
 
 
 def combine_filters(*signals, operator="and"):
