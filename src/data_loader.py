@@ -36,6 +36,63 @@ def _get_data_dir(data_dir=None):
     project_root = Path(__file__).resolve().parent.parent
     return project_root / "data"
 
+def _repair_ohlc_prices(data, ticker):
+    """
+    Repair open and close prices outside the high-low range.
+
+    Invalid open and close prices are replaced with the
+    midpoint of high and low.
+
+    Parameters
+    ----------
+    data : pd.DataFrame
+        Stock price data containing open, high, low and close.
+
+    ticker : str
+        Stock ticker symbol.
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with repaired OHLC prices.
+    """
+
+    data = data.copy()
+
+    # Validate high and low relationship.
+    invalid_range = data["high"] < data["low"]
+
+    if invalid_range.any():
+        print(f"\u200e\u2068{ticker}\u2069 has {len(invalid_range)} invalid OHLC prices.")
+
+        raise ValueError(
+            "Invalid OHLC data: high price is lower than low price."
+        )
+
+    # Calculate midpoint of high and low.
+    midpoint = ((data["high"] + data["low"]) / 2).astype("int64")
+
+    # Identify invalid open prices.
+    invalid_open = (
+        (data["open"] < data["low"])
+        | (data["open"] > data["high"])
+    )
+
+    if invalid_open.any():
+        print(f"\u200e\u2068{ticker}\u2069 has {len(invalid_open)} invalid Open prices.")
+        data.loc[invalid_open, "open"] = midpoint[invalid_open]
+
+    # Identify invalid close prices.
+    invalid_close = (
+        (data["close"] < data["low"])
+        | (data["close"] > data["high"])
+    )
+
+    if invalid_close.any():
+        print(f"\u200e\u2068{ticker}\u2069 has {len(invalid_close)} invalid Close prices.")
+        data.loc[invalid_close, "close"] = midpoint[invalid_close]
+
+    return data
 
 def _validate_stock_data(data, ticker):
     """Validate and prepare a stock price DataFrame."""
@@ -59,17 +116,14 @@ def _validate_stock_data(data, ticker):
 
     # Convert price and trading columns to numeric types.
     for column in NUMERIC_COLUMNS:
-        data[column] = pd.to_numeric(
-            data[column],
-            errors="raise",
-        )
+        data[column] = data[column].astype("int64")
 
     # Check for missing values.
     required_data = data[list(REQUIRED_COLUMNS)]
 
     if required_data.isna().any().any():
         raise ValueError("Missing values found in required columns.")
-
+    
     # Check for duplicate dates.
     if data["Date"].duplicated().any():
         raise ValueError("Duplicate trading dates found.")
@@ -113,7 +167,8 @@ def load_stock(ticker, data_dir=None):
 
     try:
         data = pd.read_csv(file_path, encoding="utf-8-sig")
-        return _validate_stock_data(data, ticker)
+        validated_data = _validate_stock_data(data, ticker)
+        return _repair_ohlc_prices(validated_data, ticker)
 
     except Exception as exc:
         raise RuntimeError(
