@@ -62,12 +62,14 @@ def _repair_ohlc_prices(data, ticker):
     # Validate high and low relationship.
     invalid_range = data["high"] < data["low"]
 
-    if invalid_range.any():
-        print(f"\u200e\u2068{ticker}\u2069 has {len(invalid_range)} invalid OHLC prices.")
+    invalid_count = invalid_range.sum()
 
-        raise ValueError(
-            "Invalid OHLC data: high price is lower than low price."
-        )
+    if invalid_count > 0:
+        print(f"\u200e\u2068'{ticker}'\u2069 has {invalid_count} invalid OHLC prices.")
+
+        high = data["high"]
+        data.loc[invalid_range, "high"] = data.loc[invalid_range, "low"]
+        data.loc[invalid_range, "low"] = high.loc[invalid_range]
 
     # Calculate midpoint of high and low.
     midpoint = ((data["high"] + data["low"]) / 2).astype("int64")
@@ -78,8 +80,10 @@ def _repair_ohlc_prices(data, ticker):
         | (data["open"] > data["high"])
     )
 
-    if invalid_open.any():
-        print(f"\u200e\u2068{ticker}\u2069 has {len(invalid_open)} invalid Open prices.")
+    invalid_count = invalid_open.sum()
+
+    if invalid_count > 0:
+        print(f"\u200e\u2068'{ticker}'\u2069 has {invalid_count} invalid Open prices.")
         data.loc[invalid_open, "open"] = midpoint[invalid_open]
 
     # Identify invalid close prices.
@@ -88,8 +92,10 @@ def _repair_ohlc_prices(data, ticker):
         | (data["close"] > data["high"])
     )
 
-    if invalid_close.any():
-        print(f"\u200e\u2068{ticker}\u2069 has {len(invalid_close)} invalid Close prices.")
+    invalid_count = invalid_close.sum()
+
+    if invalid_count > 0:
+        print(f"\u200e\u2068'{ticker}'\u2069 has {invalid_count} invalid Close prices.")
         data.loc[invalid_close, "close"] = midpoint[invalid_close]
 
     return data

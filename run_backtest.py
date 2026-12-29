@@ -8,6 +8,7 @@ from src.data_loader import load_all_stocks
 from src.filters import (
     rsi_filter,
     macd_filter,
+    stochastic_filter,
     combine_filters,
 )
 
@@ -29,7 +30,7 @@ HOLDING_PERIOD = 20
 
 TAKE_PROFIT = 0.20
 
-STOP_LOSS = 0.10
+STOP_LOSS = 0.1
 
 RISK_FREE_RATE = 0.0
 
@@ -57,9 +58,17 @@ def selected_filter(data: pd.DataFrame) -> pd.Series:
         column="close",
     )
 
+    stoch_filters = stochastic_filter(
+        data,
+        k=14,
+        d=3,
+        smooth_k=3,
+    )
+
     return combine_filters(
         rsi_filters,
         macs_filters,
+        stoch_filters,
         operator="and",
     )
 

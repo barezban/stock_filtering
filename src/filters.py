@@ -182,12 +182,15 @@ def macd_filter(
     bear_cross = utils.cross_below(macd_line, signal_line)
     bars_since_bear_cross = utils.bars_since_event(bear_cross)
 
+    macd_line_rolling_slope = utils.rolling_slope(macd_line, 5)
+    signal_line_rolling_slope = utils.rolling_slope(signal_line, 5)
+
     signal = bars_since_bull_cross < bars_since_bear_cross
 
-    # signal &= macd_line > 0
+    signal &= macd_line_rolling_slope > 0
     signal &= macd_line_change > 0
 
-    # signal &= signal_line > 0
+    signal &= signal_line_rolling_slope > 0
     signal &= signal_line_change > 0
 
     # signal &= histogram.rolling(window=5).min() > 0
@@ -268,9 +271,9 @@ def stochastic_filter(
     d_line_change = d_line.diff(1)
 
     # signal = k_line > d_line
-    # signal &= k_line_change > 0
     # signal &= d_line_change > 0
     signal = k_line > 70
+    # signal &= k_line_change >= 0
 
     return _make_signal(signal, data.index)
 
